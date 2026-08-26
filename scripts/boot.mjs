@@ -16,11 +16,69 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
+import net from "node:net";
 
 const line = "-".repeat(60);
 
 function log(message) {
   console.log(`[boot] ${message}`);
+}
+
+/**
+ * Wait for the database to accept TCP connections.
+ *
+ * Two reasons this exists:
+ *   1. Railway's private network is not always up the instant the container
+ *      starts, so the first migration attempt can lose a race it would win a
+ *      second later.
+ *   2. It prints the host it is actually dialling. A DATABASE_URL pointing at
+ *      the wrong service is invisible in a P1001 until you read the hostname.
+ */
+async function waitForDatabase() {
+  let host;
+  let port;
+  try {
+    const url = new URL(process.env.DATABASE_URL);
+    host = url.hostname;
+    port = Number(url.port || 5432);
+  } catch {
+    log("DATABASE_URL is not a valid URL. Expected postgresql://user:pass@host:5432/dbname");
+    process.exit(1);
+  }
+
+  log(`Database host: ${host}:${port}`);
+
+  const attempts = 12;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    if (await canConnect(host, port)) {
+      log(`Database reachable (attempt ${attempt})`);
+      return;
+    }
+    if (attempt === attempts) break;
+    log(`Database not reachable yet (attempt ${attempt}/${attempts}), retrying in 5s`);
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+
+  log(`Could not reach ${host}:${port} after ${attempts} attempts.`);
+  log("Check that DATABASE_URL points at your database service, not at this app.");
+  log("On Railway, use Variables > Add a Reference and pick the Postgres service's");
+  log("DATABASE_URL rather than typing a host by hand.");
+  process.exit(1);
+}
+
+function canConnect(host, port) {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    const done = (ok) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(4000);
+    socket.once("connect", () => done(true));
+    socket.once("timeout", () => done(false));
+    socket.once("error", () => done(false));
+    socket.connect(port, host);
+  });
 }
 
 function run(label, command, args, { fatal }) {
@@ -66,6 +124,8 @@ if (missing.length > 0) {
   log("SHOPIFY_APP_URL must be this deployment's own public HTTPS URL.");
   process.exit(1);
 }
+
+await waitForDatabase();
 
 run("Applying database migrations", "npx", ["prisma", "migrate", "deploy"], { fatal: true });
 
