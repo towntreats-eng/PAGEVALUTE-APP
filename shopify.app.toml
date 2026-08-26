@@ -14,14 +14,20 @@ automatically_update_urls_on_dev = true
 include_config_on_deploy = true
 
 [access_scopes]
-# Data minimisation is an app-review criterion: request only what the current
-# phase actually uses, and widen this per phase.
-#   Phase 0-1  read_themes   — detect theme architecture, build "Add to store" deep links
-#   Phase 2    read_orders   — order-volume caps
-#   Phase 4    read_products, read_customers — reviews, wishlist, stock alerts
-# read_customers is protected customer data (level 2) and needs approval in the
-# Partner Dashboard before Phase 4 ships.
-scopes = "read_themes"
+# Every scope the app will need across all phases, requested up front so
+# merchants are not re-prompted to re-authorise each time a phase ships.
+#
+#   read_themes                    detect theme architecture, "Add to store" deep links   (Phase 1)
+#   read_products / write_products catalog demos; product metafields for star ratings     (Phase 4)
+#   read_orders                    order-volume caps                                      (Phase 2)
+#   read_customers                 reviews, wishlist, back-in-stock alerts                (Phase 4)
+#
+# BEFORE SUBMITTING (Phase 5): trim this to what the app demonstrably uses.
+# Data minimisation is an app-review criterion, and read_orders + read_customers
+# are protected customer data (level 2) needing separate Partner Dashboard
+# approval where Shopify asks which feature justifies each field. Shipping with
+# a scope no feature uses is a rejection risk.
+scopes = "read_themes,read_products,write_products,read_orders,read_customers"
 
 [auth]
 redirect_urls = [

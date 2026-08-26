@@ -152,6 +152,7 @@ Biggest phase by far. These are five separate products, not five blocks.
 | ⬜ Demo screencast | Onboarding + every claimed feature |
 | ⬜ Comped Pro reviewer account | Must stay valid through the whole review |
 | ⬜ Privacy policy page | |
+| ⬜ **Trim access scopes** | All scopes are requested up front for development. Before submitting, cut anything no shipped feature uses — data minimisation is a review criterion |
 | ⬜ Pre-submission audit | Against `PHASE-0-REPORT.md` §4 |
 | ⬜ Submit | Plan for a month, not two weeks |
 
