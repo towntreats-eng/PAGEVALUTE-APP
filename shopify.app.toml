@@ -1,0 +1,67 @@
+# PageVault — Shopify app configuration
+#
+# client_id is filled in by `shopify app config link` after the app is created
+# in the Partner Dashboard. Do not paste a client_id by hand.
+
+name = "PageVault"
+handle = "pagevault"
+client_id = ""
+application_url = "https://example.com"
+embedded = true
+
+[build]
+automatically_update_urls_on_dev = true
+include_config_on_deploy = true
+
+[access_scopes]
+# Data minimisation is an app-review criterion: request only what the current
+# phase actually uses, and widen this per phase.
+#   Phase 0-1  read_themes   — detect theme architecture, build "Add to store" deep links
+#   Phase 2    read_orders   — order-volume caps
+#   Phase 4    read_products, read_customers — reviews, wishlist, stock alerts
+# read_customers is protected customer data (level 2) and needs approval in the
+# Partner Dashboard before Phase 4 ships.
+scopes = "read_themes"
+
+[auth]
+redirect_urls = [
+  "https://example.com/auth/callback",
+  "https://example.com/auth/shopify/callback",
+  "https://example.com/api/auth/callback"
+]
+
+[webhooks]
+api_version = "2026-07"
+
+  # --- Mandatory compliance webhooks -------------------------------------
+  # Required for every app listed on the Shopify App Store. Missing or
+  # non-functioning compliance webhooks are the single most common cause of a
+  # failed first submission.
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/data_request"
+  compliance_topics = [ "customers/data_request" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers/redact"
+  compliance_topics = [ "customers/redact" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/redact"
+  compliance_topics = [ "shop/redact" ]
+
+  # --- App lifecycle ------------------------------------------------------
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+  # Keeps Shop.tier in step with what Shopify has actually charged for.
+  [[webhooks.subscriptions]]
+  topics = [ "app_subscriptions/update" ]
+  uri = "/webhooks/app/subscriptions_update"
+
+[pos]
+embedded = false

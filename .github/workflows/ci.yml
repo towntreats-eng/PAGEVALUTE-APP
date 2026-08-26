@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pagevault_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pagevault_ci
+      SHOPIFY_API_KEY: ci-placeholder
+      SHOPIFY_API_SECRET: ci-placeholder
+      SHOPIFY_APP_URL: https://ci.example.com
+      SCOPES: read_themes
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      # Unit tests need no database — redaction, entitlements and HMAC are all
+      # pure logic behind injectable interfaces.
+      - name: Unit tests
+        run: npm test
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      # Proves the committed migration actually produces the schema Prisma
+      # expects. The initial migration was hand-written, so this check matters.
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Check migrations match the schema
+        run: npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url "$DATABASE_URL" --exit-code
+
+      - name: Seed entitlements
+        run: npm run seed
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      # The 100 KB Liquid ceiling on a theme app extension is enforced at
+      # deploy time. Catching it here is cheaper than catching it there.
+      - name: Theme app extension Liquid budget
+        run: |
+          if [ -d extensions ]; then
+            BYTES=$(find extensions -name '*.liquid' -type f -exec cat {} + 2>/dev/null | wc -c)
+            BLOCKS=$(find extensions -path '*/blocks/*.liquid' -type f 2>/dev/null | wc -l)
+            echo "Liquid: ${BYTES} bytes of 102400 | app blocks: ${BLOCKS} of 30"
+            if [ "$BYTES" -gt 102400 ]; then
+              echo "::error::Liquid budget exceeded — the extension will fail to deploy."
+              exit 1
+            fi
+            if [ "$BLOCKS" -gt 30 ]; then
+              echo "::error::More than 30 app blocks — the extension will fail to deploy."
+              exit 1
+            fi
+          fi

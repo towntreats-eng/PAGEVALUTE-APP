@@ -1,0 +1,433 @@
+// PageVault — Prisma schema
+// Implements the data model in PAGEVAULT-MASTER-BRIEF.md Part 3.3.
+//
+// Two rules from the brief that this schema exists to enforce:
+//   1. Tier gating goes through FeatureFlag, never hardcoded in a block.
+//   2. customers/redact must genuinely erase customer-linked data
+//      (reviews, wishlists, stock alerts) — see app/lib/privacy.server.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Tier {
+  FREE
+  STARTER
+  GROWTH
+  SCALE
+  PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PENDING
+  DECLINED
+  EXPIRED
+  FROZEN
+  CANCELLED
+}
+
+enum OverageState {
+  OK
+  APPROACHING
+  EXCEEDED
+}
+
+enum CatalogItemType {
+  PAGE
+  SECTION
+}
+
+enum FunnelStage {
+  ACQUISITION
+  CONSIDERATION
+  CONVERSION
+  POST_PURCHASE
+}
+
+enum ThemeArchitecture {
+  OS2
+  HORIZON
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+  REDACTED
+}
+
+enum InstallStatus {
+  ACTIVE
+  REMOVED
+  FAILED
+}
+
+enum EventType {
+  VIEW
+  DEMO_OPEN
+  INSTALL
+  UPGRADE
+  DOWNGRADE
+  CHURN
+  FEATURE_BLOCKED
+  CAP_APPROACHING
+  CAP_EXCEEDED
+}
+
+enum PrivacyRequestType {
+  CUSTOMER_DATA_REQUEST
+  CUSTOMER_REDACT
+  SHOP_REDACT
+}
+
+enum PrivacyRequestStatus {
+  RECEIVED
+  COMPLETED
+  FAILED
+}
+
+// ---------------------------------------------------------------------------
+// Shopify session storage (required by @shopify/shopify-app-session-storage-prisma)
+// ---------------------------------------------------------------------------
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+
+  @@index([shop])
+}
+
+// ---------------------------------------------------------------------------
+// Shop + subscription
+// ---------------------------------------------------------------------------
+
+model Shop {
+  domain      String  @id
+  shopifyGid  String? @unique
+  name        String?
+  email       String?
+  countryCode String?
+  currency    String  @default("INR")
+  locale      String?
+  timezone    String?
+
+  // Theme architecture detected at install; drives catalog compatibility.
+  themeArchitecture ThemeArchitecture?
+
+  // Effective tier. Written only by the billing sync — never by a block.
+  tier Tier @default(FREE)
+
+  // Order-cap accounting for the current billing period.
+  orderCountThisPeriod Int      @default(0)
+  periodStart          DateTime @default(now())
+  periodEnd            DateTime?
+
+  installedAt   DateTime  @default(now())
+  uninstalledAt DateTime?
+  scopes        String?
+  onboardedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscription    Subscription?
+  reviews         Review[]
+  wishlistItems   WishlistItem[]
+  stockAlerts     StockAlert[]
+  installs        Install[]
+  events          Event[]
+
+  @@index([tier])
+  @@index([uninstalledAt])
+}
+
+model Subscription {
+  id         String @id @default(cuid())
+  shopDomain String @unique
+  shop       Shop   @relation(fields: [shopDomain], references: [domain], onDelete: Cascade)
+
+  tier Tier
+
+  // Shopify App Pricing: the plan handle configured in the Partner Dashboard.
+  // Billing API fallback: the AppSubscription GID. Exactly one is set.
+  planHandle             String?
+  shopifySubscriptionGid String?
+
+  status           SubscriptionStatus @default(PENDING)
+  currency         String             @default("INR")
+  priceAmount      Decimal?           @db.Decimal(12, 2)
+  trialEndsAt      DateTime?
+  currentPeriodEnd DateTime?
+
+  // Order-volume cap for this tier. null = unlimited (Pro).
+  capOrders    Int?
+  overageState OverageState @default(OK)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([planHandle])
+}
+
+// ---------------------------------------------------------------------------
+// Entitlements — the single source of truth for what a tier unlocks.
+// Changing what a tier includes must be a data change, not a deploy.
+// ---------------------------------------------------------------------------
+
+model FeatureFlag {
+  id         String  @id @default(cuid())
+  tier       Tier
+  featureKey String
+  enabled    Boolean @default(true)
+
+  // Optional numeric ceiling for the feature at this tier
+  // (e.g. catalog.items = 5 on FREE). null = unlimited.
+  limitValue Int?
+
+  notes     String?
+  updatedAt DateTime @updatedAt
+
+  @@unique([tier, featureKey])
+  @@index([featureKey])
+}
+
+// Display metadata for the pricing ladder. Prices live here for the admin UI
+// only — the actual charge is created by Shopify App Pricing, never by us.
+model PlanCatalog {
+  handle       String  @id
+  tier         Tier    @unique
+  displayName  String
+  priceInr     Decimal @db.Decimal(12, 2)
+  priceUsd     Decimal @db.Decimal(12, 2)
+  capOrders    Int?
+  sortOrder    Int     @default(0)
+  isPublic     Boolean @default(true)
+  updatedAt    DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Catalog
+// ---------------------------------------------------------------------------
+
+model CatalogItem {
+  id   String          @id @default(cuid())
+  type CatalogItemType
+  name String
+  slug String          @unique
+
+  nicheTags     String[]
+  styleTags     String[]
+  funnelStage   FunnelStage?
+  indiaFeatures String[] // cod, pincode, whatsapp, upi, gst, bilingual
+
+  // Theme app extension wiring. blockHandle is the app block file name;
+  // styleVariant selects a CSS preset inside that block (see docs/ARCHITECTURE.md
+  // — the 100 KB Liquid cap is why designs are CSS variants, not separate blocks).
+  blockHandle  String
+  styleVariant String?
+
+  themeCompat ThemeArchitecture[]
+  minTier     Tier                @default(FREE)
+
+  demoUrl   String?
+  version   String  @default("1.0.0")
+  changelog String?
+
+  // An item is only listed after it renders correctly at mobile and desktop,
+  // subscribed and unsubscribed. Built != listed.
+  isListed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  installs Install[]
+
+  @@index([type])
+  @@index([minTier])
+  @@index([isListed])
+}
+
+model Install {
+  id         String @id @default(cuid())
+  shopDomain String
+  shop       Shop   @relation(fields: [shopDomain], references: [domain], onDelete: Cascade)
+
+  itemId String
+  item   CatalogItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  themeId     String?
+  status      InstallStatus @default(ACTIVE)
+  installedAt DateTime      @default(now())
+  removedAt   DateTime?
+
+  @@index([shopDomain])
+  @@index([itemId])
+}
+
+// ---------------------------------------------------------------------------
+// Customer-linked data. Every model below is reachable from customers/redact.
+// ---------------------------------------------------------------------------
+
+model Review {
+  id         String @id @default(cuid())
+  shopDomain String
+  shop       Shop   @relation(fields: [shopDomain], references: [domain], onDelete: Cascade)
+
+  productId String
+
+  // customerId / author / authorEmail / body are cleared on redaction.
+  customerId  String?
+  author      String?
+  authorEmail String?
+  body        String?
+
+  rating   Int
+  verified Boolean      @default(false)
+  status   ReviewStatus @default(PENDING)
+
+  redactedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  photos ReviewPhoto[]
+
+  @@index([shopDomain, productId])
+  @@index([shopDomain, customerId])
+  @@index([shopDomain, authorEmail])
+  @@index([status])
+}
+
+model ReviewPhoto {
+  id       String @id @default(cuid())
+  reviewId String
+  review   Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  storageKey String
+  width      Int?
+  height     Int?
+  createdAt  DateTime @default(now())
+
+  @@index([reviewId])
+}
+
+model WishlistItem {
+  id         String @id @default(cuid())
+  shopDomain String
+  shop       Shop   @relation(fields: [shopDomain], references: [domain], onDelete: Cascade)
+
+  customerId String
+  productId  String
+  createdAt  DateTime @default(now())
+
+  @@unique([shopDomain, customerId, productId])
+  @@index([shopDomain, customerId])
+}
+
+model StockAlert {
+  id         String @id @default(cuid())
+  shopDomain String
+  shop       Shop   @relation(fields: [shopDomain], references: [domain], onDelete: Cascade)
+
+  customerId String?
+  variantId  String
+  email      String
+  phone      String?
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([shopDomain, variantId, email])
+  @@index([shopDomain, customerId])
+  @@index([shopDomain, email])
+}
+
+// ---------------------------------------------------------------------------
+// Maintained datasets + analytics
+// ---------------------------------------------------------------------------
+
+model PincodeRule {
+  id      String @id @default(cuid())
+  courier String
+  pincode String
+
+  codAvailable     Boolean @default(false)
+  prepaidAvailable Boolean @default(true)
+  etaDays          Int?
+
+  datasetVersion String
+  refreshedAt    DateTime @default(now())
+
+  @@unique([courier, pincode])
+  @@index([pincode])
+}
+
+model Event {
+  id         String @id @default(cuid())
+  shopDomain String
+  shop       Shop   @relation(fields: [shopDomain], references: [domain], onDelete: Cascade)
+
+  type EventType
+
+  // For FEATURE_BLOCKED: which locked feature the merchant hit, and the tier
+  // that would unlock it. This is the upgrade prompt that actually converts.
+  featureKey   String?
+  requiredTier Tier?
+  itemId       String?
+  metadata     Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([shopDomain, type])
+  @@index([type, createdAt])
+  @@index([featureKey])
+}
+
+// Audit trail for the three mandatory compliance webhooks.
+// Deliberately has NO foreign key to Shop: the audit record must survive
+// shop/redact, which deletes the Shop row and everything cascading off it.
+model PrivacyRequest {
+  id         String @id @default(cuid())
+  shopDomain String
+
+  type      PrivacyRequestType
+  status    PrivacyRequestStatus @default(RECEIVED)
+  payloadId String?
+
+  customerId    String?
+  customerEmail String?
+
+  // What was actually erased, so the action is provable after the fact.
+  affectedCounts Json?
+  error          String?
+
+  receivedAt  DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([shopDomain, type])
+  @@index([status])
+}
