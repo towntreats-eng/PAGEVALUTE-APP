@@ -69,20 +69,13 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The 100 KB Liquid ceiling on a theme app extension is enforced at
-      # deploy time. Catching it here is cheaper than catching it there.
-      - name: Theme app extension Liquid budget
-        run: |
-          if [ -d extensions ]; then
-            BYTES=$(find extensions -name '*.liquid' -type f -exec cat {} + 2>/dev/null | wc -c)
-            BLOCKS=$(find extensions -path '*/blocks/*.liquid' -type f 2>/dev/null | wc -l)
-            echo "Liquid: ${BYTES} bytes of 102400 | app blocks: ${BLOCKS} of 30"
-            if [ "$BYTES" -gt 102400 ]; then
-              echo "::error::Liquid budget exceeded — the extension will fail to deploy."
-              exit 1
-            fi
-            if [ "$BLOCKS" -gt 30 ]; then
-              echo "::error::More than 30 app blocks — the extension will fail to deploy."
-              exit 1
-            fi
-          fi
+      # Catches Liquid syntax and schema errors before `shopify app deploy`
+      # does. It cannot tell you whether a block LOOKS right — that stays a
+      # human check at mobile and desktop width, subscribed and unsubscribed.
+      - name: Lint theme app extension
+        run: npm run lint:liquid
+
+      # The 30-block and 100 KB Liquid ceilings are enforced by Shopify at
+      # deploy time. Catching them here is cheaper than catching them there.
+      - name: Theme app extension budget
+        run: npm run budget

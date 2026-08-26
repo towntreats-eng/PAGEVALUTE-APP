@@ -1,0 +1,108 @@
+{%- comment -%}
+  Ratings here render only from what the merchant actually entered. There is no
+  default rating, no default review count, and no placeholder star row — a
+  quote with no rating shows no stars at all. Phase 4 replaces these settings
+  with real Review rows; until then the merchant's own words are the only
+  source. The brief's rule: real data or the element is hidden.
+{%- endcomment -%}
+
+{%- liquid
+  assign style = block.settings.style | default: 'clean'
+  assign quotes = block.settings.q1 | append: block.settings.q2 | append: block.settings.q3
+-%}
+
+{%- if quotes != blank -%}
+  <div
+    class="pv pv-proof pv-proof--{{ style }}"
+    style="--pv-pad-block: {{ block.settings.padding }}px;"
+    {{ block.shopify_attributes }}
+  >
+    <div class="pv__inner">
+      {%- if block.settings.heading != blank -%}
+        <div class="pv-proof__header">
+          {%- if block.settings.eyebrow != blank -%}
+            <span class="pv__eyebrow">{{ block.settings.eyebrow | escape }}</span>
+          {%- endif -%}
+          <h2 class="pv__heading">{{ block.settings.heading | escape }}</h2>
+        </div>
+      {%- endif -%}
+
+      <div class="pv-proof__grid">
+        {%- for i in (1..3) -%}
+          {%- liquid
+            assign q_key = 'q' | append: i
+            assign a_key = 'a' | append: i
+            assign r_key = 'r' | append: i
+            assign quote = block.settings[q_key]
+            assign author = block.settings[a_key]
+            assign rating = block.settings[r_key]
+          -%}
+          {%- if quote != blank -%}
+            <figure class="pv-quote">
+              {%- if rating > 0 -%}
+                <span class="pv-rating" role="img" aria-label="{{ rating }} / 5">
+                  {%- for star in (1..5) -%}
+                    <span class="pv-rating__star{% if star > rating %} pv-rating__star--off{% endif %}" aria-hidden="true">&#9733;</span>
+                  {%- endfor -%}
+                </span>
+              {%- endif -%}
+              <blockquote class="pv-quote__text">{{ quote | escape }}</blockquote>
+              {%- if author != blank -%}
+                <figcaption class="pv-quote__author">{{ author | escape }}</figcaption>
+              {%- endif -%}
+            </figure>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  </div>
+{%- elsif request.design_mode -%}
+  <div class="pv"><div class="pv__inner"><p class="pv__editor-hint">
+    {{ 'pagevault.proof.empty' | t }}
+  </p></div></div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "PV Customer quotes",
+  "target": "section",
+  "stylesheet": "pagevault.css",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "t:settings.style",
+      "default": "clean",
+      "options": [
+        { "value": "clean", "label": "t:settings.style_clean" },
+        { "value": "bold", "label": "t:settings.style_bold" }
+      ]
+    },
+    { "type": "paragraph", "content": "t:settings.proof_note" },
+    { "type": "text", "id": "eyebrow", "label": "t:settings.eyebrow" },
+    { "type": "text", "id": "heading", "label": "t:settings.heading" },
+    { "type": "header", "content": "t:settings.quote_1" },
+    { "type": "textarea", "id": "q1", "label": "t:settings.quote" },
+    { "type": "text", "id": "a1", "label": "t:settings.quote_author" },
+    { "type": "range", "id": "r1", "label": "t:settings.quote_rating", "min": 0, "max": 5, "step": 1, "default": 0 },
+    { "type": "header", "content": "t:settings.quote_2" },
+    { "type": "textarea", "id": "q2", "label": "t:settings.quote" },
+    { "type": "text", "id": "a2", "label": "t:settings.quote_author" },
+    { "type": "range", "id": "r2", "label": "t:settings.quote_rating", "min": 0, "max": 5, "step": 1, "default": 0 },
+    { "type": "header", "content": "t:settings.quote_3" },
+    { "type": "textarea", "id": "q3", "label": "t:settings.quote" },
+    { "type": "text", "id": "a3", "label": "t:settings.quote_author" },
+    { "type": "range", "id": "r3", "label": "t:settings.quote_rating", "min": 0, "max": 5, "step": 1, "default": 0 },
+    {
+      "type": "range",
+      "id": "padding",
+      "label": "t:settings.padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,96 @@
+{%- liquid
+  assign style = block.settings.style | default: 'clean'
+  assign questions = block.settings.q1 | append: block.settings.q2 | append: block.settings.q3 | append: block.settings.q4 | append: block.settings.q5
+-%}
+
+{%- if questions != blank -%}
+  <div
+    class="pv pv-faq pv-faq--{{ style }}"
+    style="--pv-pad-block: {{ block.settings.padding }}px;"
+    {{ block.shopify_attributes }}
+  >
+    <div class="pv__inner">
+      {%- if block.settings.heading != blank -%}
+        <div class="pv-faq__header">
+          {%- if block.settings.eyebrow != blank -%}
+            <span class="pv__eyebrow">{{ block.settings.eyebrow | escape }}</span>
+          {%- endif -%}
+          <h2 class="pv__heading">{{ block.settings.heading | escape }}</h2>
+        </div>
+      {%- endif -%}
+
+      <div class="pv-faq__list">
+        {%- for i in (1..5) -%}
+          {%- liquid
+            assign q_key = 'q' | append: i
+            assign a_key = 'a' | append: i
+            assign question = block.settings[q_key]
+            assign answer = block.settings[a_key]
+          -%}
+          {%- if question != blank -%}
+            <details class="pv-faq__item">
+              <summary class="pv-faq__q">
+                {{ question | escape }}
+                <span class="pv-faq__sign" aria-hidden="true"></span>
+              </summary>
+              {%- if answer != blank -%}
+                <div class="pv-faq__a">{{ answer }}</div>
+              {%- endif -%}
+            </details>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  </div>
+{%- elsif request.design_mode -%}
+  <div class="pv"><div class="pv__inner"><p class="pv__editor-hint">
+    {{ 'pagevault.faq.empty' | t }}
+  </p></div></div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "PV FAQ",
+  "target": "section",
+  "stylesheet": "pagevault.css",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "t:settings.style",
+      "default": "clean",
+      "options": [
+        { "value": "clean", "label": "t:settings.style_clean" },
+        { "value": "bold", "label": "t:settings.style_bold" }
+      ]
+    },
+    { "type": "text", "id": "eyebrow", "label": "t:settings.eyebrow" },
+    { "type": "text", "id": "heading", "label": "t:settings.heading" },
+    { "type": "header", "content": "t:settings.faq_1" },
+    { "type": "text", "id": "q1", "label": "t:settings.question" },
+    { "type": "richtext", "id": "a1", "label": "t:settings.answer" },
+    { "type": "header", "content": "t:settings.faq_2" },
+    { "type": "text", "id": "q2", "label": "t:settings.question" },
+    { "type": "richtext", "id": "a2", "label": "t:settings.answer" },
+    { "type": "header", "content": "t:settings.faq_3" },
+    { "type": "text", "id": "q3", "label": "t:settings.question" },
+    { "type": "richtext", "id": "a3", "label": "t:settings.answer" },
+    { "type": "header", "content": "t:settings.faq_4" },
+    { "type": "text", "id": "q4", "label": "t:settings.question" },
+    { "type": "richtext", "id": "a4", "label": "t:settings.answer" },
+    { "type": "header", "content": "t:settings.faq_5" },
+    { "type": "text", "id": "q5", "label": "t:settings.question" },
+    { "type": "richtext", "id": "a5", "label": "t:settings.answer" },
+    {
+      "type": "range",
+      "id": "padding",
+      "label": "t:settings.padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    }
+  ]
+}
+{% endschema %}

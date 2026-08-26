@@ -12,13 +12,13 @@
  *   - Migrations are fatal. Booting against the wrong schema is worse than
  *     not booting.
  *   - Seeding is NOT fatal. A seed problem must never keep the app down.
- *   - The server is spawned last and forwards signals.
+ *   - The server is exec'd last so it owns PID 1 signals.
  */
 
 import { spawn, spawnSync } from "node:child_process";
 import net from "node:net";
 
-const line = "-".repeat(60);
+const line = "─".repeat(60);
 
 function log(message) {
   console.log(`[boot] ${message}`);
@@ -82,7 +82,7 @@ function canConnect(host, port) {
 }
 
 function run(label, command, args, { fatal }) {
-  log(`${label}...`);
+  log(`${label}…`);
   const result = spawnSync(command, args, { stdio: "inherit", env: process.env });
 
   if (result.error) {
@@ -93,10 +93,10 @@ function run(label, command, args, { fatal }) {
   if (result.status !== 0) {
     log(`${label} FAILED (exit ${result.status})`);
     if (fatal) {
-      log("This is fatal - the app will not start. Fix the above and redeploy.");
+      log("This is fatal — the app will not start. Fix the above and redeploy.");
       process.exit(1);
     }
-    log("Continuing anyway - this step is not required for the app to serve.");
+    log("Continuing anyway — this step is not required for the app to serve.");
     return false;
   }
 

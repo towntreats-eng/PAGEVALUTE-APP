@@ -1,0 +1,96 @@
+{%- liquid
+  assign style = block.settings.style | default: 'clean'
+  assign labels = block.settings.l1 | append: block.settings.l2 | append: block.settings.l3 | append: block.settings.l4
+-%}
+
+{%- if labels != blank -%}
+  <div
+    class="pv pv-trust pv-trust--{{ style }}"
+    style="--pv-pad-block: {{ block.settings.padding }}px;"
+    {{ block.shopify_attributes }}
+  >
+    <div class="pv__inner">
+      <ul class="pv-trust__list">
+        {%- for i in (1..4) -%}
+          {%- liquid
+            assign l_key = 'l' | append: i
+            assign n_key = 'n' | append: i
+            assign ic_key = 'ic' | append: i
+            assign label = block.settings[l_key]
+            assign note = block.settings[n_key]
+            assign icon = block.settings[ic_key]
+          -%}
+          {%- if label != blank -%}
+            <li class="pv-trust__item">
+              {%- if icon != blank -%}
+                <img
+                  class="pv-trust__icon"
+                  src="{{ icon | image_url: width: 72 }}"
+                  alt="{{ icon.alt | escape }}"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                >
+              {%- endif -%}
+              <span class="pv-trust__label">{{ label | escape }}</span>
+              {%- if note != blank -%}
+                <span class="pv-trust__note">{{ note | escape }}</span>
+              {%- endif -%}
+            </li>
+          {%- endif -%}
+        {%- endfor -%}
+      </ul>
+    </div>
+  </div>
+{%- elsif request.design_mode -%}
+  <div class="pv"><div class="pv__inner"><p class="pv__editor-hint">
+    {{ 'pagevault.trust.empty' | t }}
+  </p></div></div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "PV Trust bar",
+  "target": "section",
+  "stylesheet": "pagevault.css",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "t:settings.style",
+      "default": "clean",
+      "options": [
+        { "value": "clean", "label": "t:settings.style_clean" },
+        { "value": "bold", "label": "t:settings.style_bold" }
+      ]
+    },
+    { "type": "paragraph", "content": "t:settings.trust_note" },
+    { "type": "header", "content": "t:settings.item_1" },
+    { "type": "text", "id": "l1", "label": "t:settings.trust_label" },
+    { "type": "text", "id": "n1", "label": "t:settings.trust_note_field" },
+    { "type": "image_picker", "id": "ic1", "label": "t:settings.item_icon" },
+    { "type": "header", "content": "t:settings.item_2" },
+    { "type": "text", "id": "l2", "label": "t:settings.trust_label" },
+    { "type": "text", "id": "n2", "label": "t:settings.trust_note_field" },
+    { "type": "image_picker", "id": "ic2", "label": "t:settings.item_icon" },
+    { "type": "header", "content": "t:settings.item_3" },
+    { "type": "text", "id": "l3", "label": "t:settings.trust_label" },
+    { "type": "text", "id": "n3", "label": "t:settings.trust_note_field" },
+    { "type": "image_picker", "id": "ic3", "label": "t:settings.item_icon" },
+    { "type": "header", "content": "t:settings.item_4" },
+    { "type": "text", "id": "l4", "label": "t:settings.trust_label" },
+    { "type": "text", "id": "n4", "label": "t:settings.trust_note_field" },
+    { "type": "image_picker", "id": "ic4", "label": "t:settings.item_icon" },
+    {
+      "type": "range",
+      "id": "padding",
+      "label": "t:settings.padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 28
+    }
+  ]
+}
+{% endschema %}

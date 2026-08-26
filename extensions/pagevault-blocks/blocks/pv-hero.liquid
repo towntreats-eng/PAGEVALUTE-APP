@@ -1,0 +1,93 @@
+{%- liquid
+  assign style = block.settings.style | default: 'clean'
+  assign has_text = false
+  if block.settings.heading != blank or block.settings.body != blank
+    assign has_text = true
+  endif
+-%}
+
+{%- if has_text or block.settings.image != blank -%}
+  <div
+    class="pv pv-hero pv-hero--{{ style }}{% if block.settings.media_first %} pv-hero--media-first{% endif %}"
+    style="--pv-pad-block: {{ block.settings.padding }}px;"
+    {{ block.shopify_attributes }}
+  >
+    <div class="pv__inner">
+      <div class="pv-hero__grid">
+        <div class="pv-hero__text">
+          {%- if block.settings.eyebrow != blank -%}
+            <span class="pv__eyebrow">{{ block.settings.eyebrow | escape }}</span>
+          {%- endif -%}
+
+          {%- if block.settings.heading != blank -%}
+            <h2 class="pv__heading">{{ block.settings.heading | escape }}</h2>
+          {%- endif -%}
+
+          {%- if block.settings.body != blank -%}
+            <div class="pv__body">{{ block.settings.body }}</div>
+          {%- endif -%}
+
+          {%- if block.settings.cta_label != blank and block.settings.cta_link != blank -%}
+            <a class="pv__cta" href="{{ block.settings.cta_link }}">{{ block.settings.cta_label | escape }}</a>
+          {%- endif -%}
+        </div>
+
+        {%- if block.settings.image != blank -%}
+          <figure class="pv__figure">
+            <img
+              class="pv__media"
+              src="{{ block.settings.image | image_url: width: 1400 }}"
+              srcset="{{ block.settings.image | image_url: width: 700 }} 700w, {{ block.settings.image | image_url: width: 1400 }} 1400w"
+              sizes="(min-width: 750px) 50vw, 100vw"
+              alt="{{ block.settings.image.alt | escape }}"
+              width="{{ block.settings.image.width }}"
+              height="{{ block.settings.image.height }}"
+              loading="lazy"
+            >
+          </figure>
+        {%- endif -%}
+      </div>
+    </div>
+  </div>
+{%- elsif request.design_mode -%}
+  <div class="pv"><div class="pv__inner"><p class="pv__editor-hint">
+    {{ 'pagevault.hero.empty' | t }}
+  </p></div></div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "PV Hero",
+  "target": "section",
+  "stylesheet": "pagevault.css",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "t:settings.style",
+      "default": "clean",
+      "options": [
+        { "value": "clean", "label": "t:settings.style_clean" },
+        { "value": "bold", "label": "t:settings.style_bold" }
+      ]
+    },
+    { "type": "text", "id": "eyebrow", "label": "t:settings.eyebrow" },
+    { "type": "text", "id": "heading", "label": "t:settings.heading" },
+    { "type": "richtext", "id": "body", "label": "t:settings.body" },
+    { "type": "text", "id": "cta_label", "label": "t:settings.cta_label" },
+    { "type": "url", "id": "cta_link", "label": "t:settings.cta_link" },
+    { "type": "image_picker", "id": "image", "label": "t:settings.image" },
+    { "type": "checkbox", "id": "media_first", "label": "t:settings.media_first", "default": false },
+    {
+      "type": "range",
+      "id": "padding",
+      "label": "t:settings.padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    }
+  ]
+}
+{% endschema %}

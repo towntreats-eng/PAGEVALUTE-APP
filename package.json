@@ -2,7 +2,7 @@
   "name": "pagevault",
   "version": "0.1.0",
   "private": true,
-  "description": "PageVault — Shopify conversion suite with a ready-made page library as the front door",
+  "description": "PageVault \u2014 Shopify conversion suite with a ready-made page library as the front door",
   "type": "module",
   "engines": {
     "node": ">=20.19 <22 || >=22.12"
@@ -25,7 +25,10 @@
     "shopify": "shopify",
     "prisma": "prisma",
     "graphql-codegen": "graphql-codegen",
-    "vite": "vite"
+    "vite": "vite",
+    "lint:liquid": "node scripts/theme-check.mjs",
+    "budget": "node scripts/liquid-budget.mjs",
+    "verify": "npm run test && npm run lint:liquid && npm run budget"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -46,6 +49,7 @@
   "devDependencies": {
     "@shopify/api-codegen-preset": "^2.0.0",
     "@shopify/polaris-types": "1.0.1",
+    "@shopify/theme-check-node": "^3.28.1",
     "@types/eslint": "^9.6.1",
     "@types/node": "^22.15.3",
     "@types/react": "^18.3.25",

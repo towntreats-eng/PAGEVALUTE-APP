@@ -11,6 +11,7 @@
 import { PrismaClient } from "@prisma/client";
 import { expandCumulativeSeed } from "../app/lib/features.ts";
 import { PLAN_DISPLAY, TIERS } from "../app/lib/tiers.ts";
+import { CATALOG_SEED } from "../app/lib/catalog.ts";
 
 const db = new PrismaClient();
 
@@ -58,8 +59,34 @@ async function main() {
     });
   }
 
+  // Catalog items are upserted but NEVER auto-listed. `isListed` is turned on
+  // by a human only after the item has been checked at mobile and desktop
+  // width, subscribed and unsubscribed. Built is not the same as listed.
+  const catalogFields = (item) => ({
+    name: item.name,
+    type: item.type,
+    blockHandle: item.blockHandle,
+    styleVariant: item.styleVariant,
+    funnelStage: item.funnelStage,
+    nicheTags: item.nicheTags,
+    styleTags: item.styleTags,
+    indiaFeatures: item.indiaFeatures,
+    themeCompat: item.themeCompat,
+    minTier: item.minTier,
+    changelog: item.description,
+  });
+
+  for (const item of CATALOG_SEED) {
+    await db.catalogItem.upsert({
+      where: { slug: item.slug },
+      create: { slug: item.slug, ...catalogFields(item) },
+      update: catalogFields(item),
+    });
+  }
+
   console.log(`Seeded ${flagCount} feature flags across ${TIERS.length} tiers`);
   console.log(`Seeded ${PLAN_DISPLAY.length} plans`);
+  console.log(`Seeded ${CATALOG_SEED.length} catalog items (none auto-listed)`);
 }
 
 main()

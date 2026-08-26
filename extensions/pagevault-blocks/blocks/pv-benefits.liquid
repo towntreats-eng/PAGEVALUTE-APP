@@ -1,0 +1,125 @@
+{%- liquid
+  assign style = block.settings.style | default: 'clean'
+  assign titles = block.settings.t1 | append: block.settings.t2 | append: block.settings.t3 | append: block.settings.t4
+-%}
+
+{%- if titles != blank -%}
+  <div
+    class="pv pv-benefits pv-benefits--{{ style }}"
+    style="--pv-pad-block: {{ block.settings.padding }}px;"
+    {{ block.shopify_attributes }}
+  >
+    <div class="pv__inner">
+      {%- if block.settings.heading != blank or block.settings.body != blank -%}
+        <div class="pv-benefits__header">
+          {%- if block.settings.eyebrow != blank -%}
+            <span class="pv__eyebrow">{{ block.settings.eyebrow | escape }}</span>
+          {%- endif -%}
+          {%- if block.settings.heading != blank -%}
+            <h2 class="pv__heading">{{ block.settings.heading | escape }}</h2>
+          {%- endif -%}
+          {%- if block.settings.body != blank -%}
+            <div class="pv__body">{{ block.settings.body }}</div>
+          {%- endif -%}
+        </div>
+      {%- endif -%}
+
+      <div class="pv-benefits__grid" data-columns="{{ block.settings.columns }}">
+        {%- for i in (1..4) -%}
+          {%- liquid
+            assign t_key = 't' | append: i
+            assign d_key = 'd' | append: i
+            assign i_key = 'i' | append: i
+            assign item_title = block.settings[t_key]
+            assign item_text = block.settings[d_key]
+            assign item_icon = block.settings[i_key]
+          -%}
+          {%- if item_title != blank -%}
+            <div class="pv-benefit">
+              {%- if style == 'bold' -%}
+                <span class="pv-benefit__index">{{ i | prepend: '0' }}</span>
+              {%- elsif item_icon != blank -%}
+                <img
+                  class="pv-benefit__icon"
+                  src="{{ item_icon | image_url: width: 96 }}"
+                  alt="{{ item_icon.alt | escape }}"
+                  width="36"
+                  height="36"
+                  loading="lazy"
+                >
+              {%- endif -%}
+              <h3 class="pv-benefit__title">{{ item_title | escape }}</h3>
+              {%- if item_text != blank -%}
+                <p class="pv-benefit__text">{{ item_text | escape }}</p>
+              {%- endif -%}
+            </div>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  </div>
+{%- elsif request.design_mode -%}
+  <div class="pv"><div class="pv__inner"><p class="pv__editor-hint">
+    {{ 'pagevault.benefits.empty' | t }}
+  </p></div></div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "PV Ingredients & benefits",
+  "target": "section",
+  "stylesheet": "pagevault.css",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "t:settings.style",
+      "default": "clean",
+      "options": [
+        { "value": "clean", "label": "t:settings.style_clean" },
+        { "value": "bold", "label": "t:settings.style_bold" }
+      ]
+    },
+    { "type": "text", "id": "eyebrow", "label": "t:settings.eyebrow" },
+    { "type": "text", "id": "heading", "label": "t:settings.heading" },
+    { "type": "richtext", "id": "body", "label": "t:settings.body" },
+    {
+      "type": "select",
+      "id": "columns",
+      "label": "t:settings.columns",
+      "default": "3",
+      "options": [
+        { "value": "2", "label": "2" },
+        { "value": "3", "label": "3" },
+        { "value": "4", "label": "4" }
+      ]
+    },
+    { "type": "header", "content": "t:settings.item_1" },
+    { "type": "text", "id": "t1", "label": "t:settings.item_title" },
+    { "type": "text", "id": "d1", "label": "t:settings.item_text" },
+    { "type": "image_picker", "id": "i1", "label": "t:settings.item_icon" },
+    { "type": "header", "content": "t:settings.item_2" },
+    { "type": "text", "id": "t2", "label": "t:settings.item_title" },
+    { "type": "text", "id": "d2", "label": "t:settings.item_text" },
+    { "type": "image_picker", "id": "i2", "label": "t:settings.item_icon" },
+    { "type": "header", "content": "t:settings.item_3" },
+    { "type": "text", "id": "t3", "label": "t:settings.item_title" },
+    { "type": "text", "id": "d3", "label": "t:settings.item_text" },
+    { "type": "image_picker", "id": "i3", "label": "t:settings.item_icon" },
+    { "type": "header", "content": "t:settings.item_4" },
+    { "type": "text", "id": "t4", "label": "t:settings.item_title" },
+    { "type": "text", "id": "d4", "label": "t:settings.item_text" },
+    { "type": "image_picker", "id": "i4", "label": "t:settings.item_icon" },
+    {
+      "type": "range",
+      "id": "padding",
+      "label": "t:settings.padding",
+      "min": 0,
+      "max": 120,
+      "step": 4,
+      "unit": "px",
+      "default": 40
+    }
+  ]
+}
+{% endschema %}

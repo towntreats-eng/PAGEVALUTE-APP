@@ -1,0 +1,10 @@
+{
+  "pagevault": {
+    "hero": { "empty": "Add a heading, some text, or an image to show this hero." },
+    "benefits": { "empty": "Add at least one benefit title to show this block." },
+    "routine": { "empty": "Add at least one step title to show these steps." },
+    "trust": { "empty": "Add at least one label to show this trust bar." },
+    "proof": { "empty": "Add at least one customer quote to show this block." },
+    "faq": { "empty": "Add at least one question to show this FAQ." }
+  }
+}
