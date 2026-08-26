@@ -31,7 +31,10 @@ COPY --from=build /app/node_modules/@prisma ./node_modules/@prisma
 COPY prisma ./prisma
 COPY app ./app
 COPY public ./public
+COPY scripts ./scripts
 
-# Runs migrations and the entitlement seed, then boots. Migrations are
-# idempotent and the seed upserts, so restarts are safe.
+# scripts/boot.mjs runs migrations and the entitlement seed, then starts the
+# server. Migrations are idempotent and the seed upserts, so restarts are safe.
+# Everything the runtime needs is copied above — miss one and the container
+# dies at start with MODULE_NOT_FOUND.
 CMD ["npm", "run", "docker-start"]
